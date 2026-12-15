@@ -3,11 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../../app/router.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/validators.dart';
+import '../../../models/user_model.dart';
 import '../../../services/app_store.dart';
 import '../../../shared/widgets/app_button.dart';
-import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_text_field.dart';
 
 class LoginForm extends StatefulWidget {
@@ -20,10 +19,11 @@ class LoginForm extends StatefulWidget {
 class _LoginFormState extends State<LoginForm> {
   final _formKey = GlobalKey<FormState>();
   final _identifierController =
-      TextEditingController(text: '0812-3456-7890');
+      TextEditingController(text: 'admin@rukunq.id');
   final _passwordController = TextEditingController(text: 'rukunq2026');
+
   bool _obscurePassword = true;
-  String? _errorMessage;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -32,161 +32,162 @@ class _LoginFormState extends State<LoginForm> {
     super.dispose();
   }
 
-  void _handleLogin() {
-    setState(() => _errorMessage = null);
+  Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
+    setState(() => _isLoading = true);
     final store = context.read<AppStore>();
-    final err = store.login(
-      _identifierController.text,
-      _passwordController.text,
+
+    final errorMessage = await store.loginWithCredentials(
+      identifier: _identifierController.text.trim(),
+      password: _passwordController.text,
     );
-    if (err != null) {
-      setState(() => _errorMessage = err);
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMessage),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
     }
+
+    Navigator.pushReplacementNamed(
+      context,
+      store.currentUser?.role == UserRole.admin
+          ? AppRoutes.adminShell
+          : AppRoutes.residentShell,
+    );
+  }
+
+  Future<void> _handleDemoResidentLogin() async {
+    setState(() => _isLoading = true);
+    final store = context.read<AppStore>();
+
+    final errorMessage = await store.loginAsDemoResident();
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMessage),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
+
+    Navigator.pushReplacementNamed(context, AppRoutes.residentShell);
   }
 
   @override
   Widget build(BuildContext context) {
-    final store = context.read<AppStore>();
-
-    return AppCard(
-      padding: const EdgeInsets.all(24),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Masuk ke RukunQ',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Masuk ke RukunQ',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Gunakan akun warga atau pengurus RT yang terdaftar',
+            style: TextStyle(
+              fontSize: 13.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 22),
+          AppTextField(
+            label: 'Email atau Nomor HP',
+            hintText: 'admin@rukunq.id atau 0812-3456-7890',
+            controller: _identifierController,
+            keyboardType: TextInputType.emailAddress,
+            validator: (v) =>
+                AppValidators.requiredField(v, 'Email atau nomor HP'),
+          ),
+          const SizedBox(height: 16),
+          AppTextField(
+            label: 'Kata Sandi',
+            hintText: 'Masukkan kata sandi',
+            controller: _passwordController,
+            obscureText: _obscurePassword,
+            validator: (v) => AppValidators.requiredField(v, 'Kata sandi'),
+            suffixIcon: IconButton(
+              onPressed: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
+              icon: Icon(
+                _obscurePassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 20,
               ),
             ),
-            const SizedBox(height: 6),
-            const Text(
-              'Gunakan email atau nomor HP yang terdaftar di ${AppConstants.rtRegion}.',
-              style: TextStyle(
-                fontSize: 13.5,
-                color: AppColors.textSecondary,
-              ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _isLoading
+                  ? null
+                  : () => Navigator.pushNamed(
+                        context,
+                        AppRoutes.forgotPassword,
+                      ),
+              child: const Text('Lupa kata sandi?'),
             ),
-            const SizedBox(height: 20),
-            if (_errorMessage != null) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.dangerSoft,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  _errorMessage!,
-                  style: const TextStyle(
-                    color: AppColors.danger,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
+          ),
+          const SizedBox(height: 10),
+          AppButton(
+            label: 'Masuk',
+            expand: true,
+            isLoading: _isLoading,
+            onPressed: _handleLogin,
+          ),
+          const SizedBox(height: 12),
+          AppButton(
+            label: 'Masuk sebagai Warga (demo)',
+            isOutlined: true,
+            expand: true,
+            onPressed: _isLoading ? null : _handleDemoResidentLogin,
+          ),
+          const SizedBox(height: 18),
+          const Divider(),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'Belum punya akun?',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
                 ),
               ),
-              const SizedBox(height: 16),
+              TextButton(
+                onPressed: _isLoading
+                    ? null
+                    : () => Navigator.pushNamed(
+                          context,
+                          AppRoutes.contactAdmin,
+                        ),
+                child: const Text('Hubungi pengurus RT'),
+              ),
             ],
-            AppTextField(
-              label: 'Email atau Nomor HP',
-              hintText: 'contoh: 0812-3456-7890',
-              controller: _identifierController,
-              validator: AppValidators.emailOrPhone,
-              keyboardType: TextInputType.emailAddress,
-            ),
-            const SizedBox(height: 16),
-            AppTextField(
-              label: 'Kata Sandi',
-              hintText: 'Masukkan kata sandi',
-              controller: _passwordController,
-              obscureText: _obscurePassword,
-              validator: (val) =>
-                  AppValidators.requiredField(val, 'Kata sandi'),
-              suffixIcon: IconButton(
-                onPressed: () {
-                  setState(() => _obscurePassword = !_obscurePassword);
-                },
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 20,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            AppButton(
-              label: 'Masuk',
-              expand: true,
-              onPressed: _handleLogin,
-            ),
-            const SizedBox(height: 12),
-            AppButton(
-              label: 'Masuk sebagai Warga (demo)',
-              isOutlined: true,
-              expand: true,
-              onPressed: store.loginAsDemoResident,
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, AppRoutes.forgotPassword),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 36),
-                  ),
-                  child: const Text(
-                    'Lupa Kata Sandi?',
-                    style: TextStyle(
-                      color: AppColors.navyDark,
-                      fontWeight: FontWeight.w600,
-                      decoration: TextDecoration.underline,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, AppRoutes.contactAdmin),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 36),
-                  ),
-                  child: const Text(
-                    'Hubungi Pengurus RT',
-                    style: TextStyle(
-                      color: AppColors.navyDark,
-                      fontWeight: FontWeight.w600,
-                      decoration: TextDecoration.underline,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                'Akun Pengurus RT default sudah terisi otomatis (Ketua RT Slamet Riyadi). Klik "Masuk" untuk mode Admin atau "Masuk sebagai Warga (demo)" untuk akun Budi Santoso.',
-                style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

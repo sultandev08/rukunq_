@@ -1,7 +1,7 @@
 class RtActivity {
   final String id;
   final String title;
-  final String category; // Kerja Bakti, Rapat RT, Sosial
+  final String category;
   final DateTime date;
   final String timeRange;
   final String location;

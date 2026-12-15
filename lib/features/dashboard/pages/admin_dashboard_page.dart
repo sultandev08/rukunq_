@@ -18,6 +18,19 @@ class AdminDashboardPage extends StatelessWidget {
 
   const AdminDashboardPage({super.key, required this.onNavigateTab});
 
+  Future<void> _handleSendReminder(BuildContext context, AppStore store) async {
+    final count = store.unpaidResidentsDecember.length;
+    await store.sendDuesReminderToUnpaid();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Pengingat pembayaran sudah dikirim ke $count warga lewat WhatsApp.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<AppStore>();
@@ -33,7 +46,7 @@ class AdminDashboardPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader(
+          const SectionHeader(
             title: 'Beranda',
             subtitle:
                 '${AppConstants.currentDateLabel} • ${AppConstants.rtRegion}',
@@ -104,13 +117,7 @@ class AdminDashboardPage extends StatelessWidget {
                     paidCount: paidCount,
                     totalKk: totalKk,
                     unpaidList: unpaidList,
-                    onSendReminder: () async {
-                      final res = await store.sendDuesReminderToUnpaid();
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(res.message)),
-                      );
-                    },
+                    onSendReminder: () => _handleSendReminder(context, store),
                     onOpenPaymentStatus: () => onNavigateTab(4),
                   ),
                 ),
@@ -126,13 +133,7 @@ class AdminDashboardPage extends StatelessWidget {
               paidCount: paidCount,
               totalKk: totalKk,
               unpaidList: unpaidList,
-              onSendReminder: () async {
-                final res = await store.sendDuesReminderToUnpaid();
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(res.message)),
-                );
-              },
+              onSendReminder: () => _handleSendReminder(context, store),
               onOpenPaymentStatus: () => onNavigateTab(4),
             ),
             const SizedBox(height: 16),

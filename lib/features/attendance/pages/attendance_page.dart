@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
+import '../../../models/attendance_model.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/utils/date_formatter.dart';
@@ -36,9 +36,9 @@ class _AttendancePageState extends State<AttendancePage> {
     super.dispose();
   }
 
-  void _addAttendee() {
+  Future<void> _addAttendee() async {
     if (!(_inlineFormKey.currentState?.validate() ?? false)) return;
-    context.read<AppStore>().addAttendance(
+    await context.read<AppStore>().addAttendance(
           activityId: _selectedActivityId,
           residentName: _nameController.text,
           houseAddress: _houseController.text,
@@ -53,13 +53,20 @@ class _AttendancePageState extends State<AttendancePage> {
     final isDesktop = ResponsiveBreakpoints.isDesktop(context);
     final isMobile = ResponsiveBreakpoints.isMobile(context);
 
-    final selectableActivities = store.activities
+    final filteredActivities = store.activities
         .where((a) =>
             a.id == 'act-past-01' ||
             a.id == 'act-past-02' ||
             a.id == 'act-past-03' ||
             a.id == 'act-02')
         .toList();
+
+    final selectableActivities =
+        filteredActivities.isNotEmpty ? filteredActivities : store.activities;
+
+    if (selectableActivities.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
 
     final currentActivity = selectableActivities.firstWhere(
       (a) => a.id == _selectedActivityId,
